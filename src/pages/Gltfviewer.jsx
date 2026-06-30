@@ -123,10 +123,12 @@ export default function Gltfviewer() {
     const readyRef = useRef(false);
     const waterRef = useRef([]);
     const hatchCoverRef = useRef(null);
+    const hullRef = useRef(null);
     const holdsRef = useRef([]);
     const activeHoldRef = useRef(null);
     const speedRef = useRef(0.03);
     const [showHatch, setShowHatch] = useState(false);
+    const [showHull, setShowHull] = useState(false);
     const [speedUI, setSpeedUI] = useState(30);
     useEffect(() => {
         const scene = new THREE.Scene();
@@ -313,11 +315,9 @@ export default function Gltfviewer() {
                     const hatchCenter = newHatchBox
                         .getCenter(new THREE.Vector3());
 
-
                     // Align hatch with holds
                     hatch.position.x += holdsCenter.x - hatchCenter.x;
                     hatch.position.z += holdsCenter.z - hatchCenter.z;
-
 
                     // Put hatch on top
                     hatch.position.y += 
@@ -328,7 +328,94 @@ export default function Gltfviewer() {
                     hatchCoverRef.current = hatch;
 
                 });
+                loader.load("/models/DummyVessel1_Hull.gltf", (gltf) => {
 
+    const hull = gltf.scene;
+
+    hull.rotation.x = -Math.PI / 2;
+
+    hull.traverse((child) => {
+        if (child.isMesh) {
+            child.material = new THREE.MeshStandardMaterial({
+                color: 0xe8e8e8,
+                side: THREE.DoubleSide,
+                transparent: true,
+                opacity: 0.35,
+                // clippingPlanes: planes
+            });
+        }
+    });
+
+
+    // Add first so world transforms are correct
+// Add first so world transforms are correct
+shipGroup.add(hull);
+
+
+// Hold bounds
+const holdsBox = new THREE.Box3();
+
+holdsRef.current.forEach((hold) => {
+    holdsBox.union(
+        new THREE.Box3().setFromObject(hold)
+    );
+});
+
+
+// Hull original bounds
+hull.updateMatrixWorld(true);
+
+const hullBox = new THREE.Box3()
+    .setFromObject(hull);
+
+const hullSize = hullBox.getSize(new THREE.Vector3());
+const holdSize = holdsBox.getSize(new THREE.Vector3());
+
+
+// Make hull larger than holds
+const scaleX = holdSize.x / hullSize.x;
+const scaleY = holdSize.y / hullSize.y;
+const scaleZ = holdSize.z / hullSize.z;
+
+
+// Increase this number to give hull room around holds
+const hullPadding = 1.35;
+
+hull.scale.set(
+    scaleX * hullPadding,
+    scaleY * hullPadding,
+    scaleZ * hullPadding
+);
+
+hull.updateMatrixWorld(true);
+
+
+// Align after scaling
+const newHullBox = new THREE.Box3()
+    .setFromObject(hull);
+
+
+const hullCenter = newHullBox
+    .getCenter(new THREE.Vector3());
+
+const holdCenter = holdsBox
+    .getCenter(new THREE.Vector3());
+
+
+// Match position
+hull.position.x += holdCenter.x - hullCenter.x;
+hull.position.z += holdCenter.z - hullCenter.z;
+
+
+// Move hull down so holds are inside
+hull.position.y += 
+    (holdCenter.y - hullCenter.y) - 0.01;
+
+
+hull.updateMatrixWorld(true);
+hull.visible = false;   // hidden initially
+hullRef.current = hull;
+});
                     // Set final bounds
                     const finalBox = new THREE.Box3().setFromObject(shipGroup);
                     boundsRef.current.min.copy(finalBox.min);
@@ -413,7 +500,13 @@ export default function Gltfviewer() {
         }
 
     }, [showHatch]);
+    useEffect(() => {
 
+        if (hullRef.current) {
+            hullRef.current.visible = showHull;
+        }
+
+    }, [showHull]);
     const handleAction = (action) => {
         if (action.startsWith("fillHold")) {
             const holdNum = parseInt(action.replace("fillHold", ""));
@@ -569,6 +662,12 @@ export default function Gltfviewer() {
                     onClick={() => setShowHatch(prev => !prev)}
                 >
                     {showHatch ? "Hide Hatch Cover" : "Show Hatch Cover"}
+                </button>
+                <button
+                    className="fill-button"
+                    onClick={() => setShowHull(prev => !prev)}
+                >
+                    {showHull ? "Hide Hull" : "Show Hull"}
                 </button>
             </div>
         </div>
