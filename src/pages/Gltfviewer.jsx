@@ -84,7 +84,7 @@ function createVoxelWater(voxels, voxelSize, shipGroup, planes) {
     });
 
     const mesh = new THREE.InstancedMesh(geometry, material, voxels.length);
-    mesh.frustumCulled = false;
+    mesh.frustumCulled = false; //prevent incorrect culling of the instanced voxel-water mesh
     const matrix = new THREE.Matrix4();
     const inverseMatrix = new THREE.Matrix4()
         .copy(shipGroup.matrixWorld)
