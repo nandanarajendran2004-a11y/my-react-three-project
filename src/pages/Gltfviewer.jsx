@@ -84,6 +84,7 @@ function createVoxelWater(voxels, voxelSize, shipGroup, planes) {
     });
 
     const mesh = new THREE.InstancedMesh(geometry, material, voxels.length);
+    mesh.frustumCulled = false;
     const matrix = new THREE.Matrix4();
     const inverseMatrix = new THREE.Matrix4()
         .copy(shipGroup.matrixWorld)
@@ -255,12 +256,10 @@ export default function Gltfviewer() {
                         });
 
                     });
+
                 loader.load("/models/DummyVessel1_HatchCover.gltf", (gltf) => {
-
                     const hatch = gltf.scene;
-
                     hatch.rotation.x = -Math.PI / 2;  
-
                     hatch.traverse((child) => {
                         if (child.isMesh) {
                             child.material = new THREE.MeshStandardMaterial({
@@ -270,7 +269,6 @@ export default function Gltfviewer() {
                             });
                         }
                     });
-
                     // Same scaling as holds
                     // Add hatch to ship coordinate system first
                     shipGroup.add(hatch);
@@ -282,11 +280,8 @@ export default function Gltfviewer() {
                         const b = new THREE.Box3().setFromObject(hold);
                         holdsBox.union(b);
                     });
-
                     const holdsSize = holdsBox.getSize(new THREE.Vector3());
-
-
-                    // Hatch original bounds
+                   // Hatch original bounds
                     hatch.updateMatrixWorld(true);
 
                     const hatchBox = new THREE.Box3().setFromObject(hatch);
@@ -297,7 +292,7 @@ export default function Gltfviewer() {
                     const scaleX = holdsSize.x / hatchSize.x;
                     const scaleZ = holdsSize.z / hatchSize.z;
 
-                    const hatchScale = Math.min(scaleX, scaleZ) * 0.85;
+                    const hatchScale = Math.min(scaleX, scaleZ) * 0.94;
 
                     hatch.scale.setScalar(hatchScale);
 
@@ -322,100 +317,96 @@ export default function Gltfviewer() {
                     // Put hatch on top
                     hatch.position.y += 
                         holdsBox.max.y - newHatchBox.min.y;
-                        hatch.position.y -= 0.35;
+                        hatch.position.y -= 0.4;
+                        hatch.position.z -= 0.25;
 
                     hatch.visible = false;
                     hatchCoverRef.current = hatch;
 
                 });
+
                 loader.load("/models/DummyVessel1_Hull.gltf", (gltf) => {
 
-    const hull = gltf.scene;
+                    const hull = gltf.scene;
 
-    hull.rotation.x = -Math.PI / 2;
+                    hull.rotation.x = -Math.PI / 2;
 
-    hull.traverse((child) => {
-        if (child.isMesh) {
-            child.material = new THREE.MeshStandardMaterial({
-                color: 0xe8e8e8,
-                side: THREE.DoubleSide,
-                transparent: true,
-                opacity: 0.35,
-                // clippingPlanes: planes
+                    hull.traverse((child) => {
+                        if (child.isMesh) {
+                            child.material = new THREE.MeshStandardMaterial({
+                                color:0xFFB83239,
+                                side: THREE.DoubleSide,
+                                // transparent: true,
+                                // opacity: 0.35,
+                                // clippingPlanes: planes
+                            });
+                        }
+                    });
+                    // Add first so world transforms are correct
+                // Add first so world transforms are correct
+                shipGroup.add(hull);
+                // Hold bounds
+                const holdsBox = new THREE.Box3();
+
+                holdsRef.current.forEach((hold) => {
+                    holdsBox.union(
+                        new THREE.Box3().setFromObject(hold)
+                    );
+                });
+
+                // Hull original bounds
+                hull.updateMatrixWorld(true);
+
+                const hullBox = new THREE.Box3()
+                    .setFromObject(hull);
+
+                const hullSize = hullBox.getSize(new THREE.Vector3());
+                const holdSize = holdsBox.getSize(new THREE.Vector3());
+
+
+                // Make hull larger than holds
+                const scaleX = holdSize.x / hullSize.x;
+                const scaleY = holdSize.y / hullSize.y;
+                const scaleZ = holdSize.z / hullSize.z;
+
+                // Increase this number to give hull room around holds
+                const hullPadding = 1.35;
+
+                hull.scale.set(
+                    scaleX * hullPadding-0.02,
+                    scaleY * hullPadding,
+                    scaleZ * hullPadding
+                );
+
+                hull.updateMatrixWorld(true);
+
+
+                // Align after scaling
+                const newHullBox = new THREE.Box3()
+                    .setFromObject(hull);
+
+
+                const hullCenter = newHullBox
+                    .getCenter(new THREE.Vector3());
+
+                const holdCenter = holdsBox
+                    .getCenter(new THREE.Vector3());
+
+
+                // Match position
+                hull.position.x += holdCenter.x - hullCenter.x;
+                hull.position.z += holdCenter.z - hullCenter.z;
+
+
+                // Move hull down so holds are inside
+                hull.position.y += 
+                    (holdCenter.y - hullCenter.y) - 0.01;
+
+
+                hull.updateMatrixWorld(true);
+                hull.visible = false;   // hidden initially
+                hullRef.current = hull;
             });
-        }
-    });
-
-
-    // Add first so world transforms are correct
-// Add first so world transforms are correct
-shipGroup.add(hull);
-
-
-// Hold bounds
-const holdsBox = new THREE.Box3();
-
-holdsRef.current.forEach((hold) => {
-    holdsBox.union(
-        new THREE.Box3().setFromObject(hold)
-    );
-});
-
-
-// Hull original bounds
-hull.updateMatrixWorld(true);
-
-const hullBox = new THREE.Box3()
-    .setFromObject(hull);
-
-const hullSize = hullBox.getSize(new THREE.Vector3());
-const holdSize = holdsBox.getSize(new THREE.Vector3());
-
-
-// Make hull larger than holds
-const scaleX = holdSize.x / hullSize.x;
-const scaleY = holdSize.y / hullSize.y;
-const scaleZ = holdSize.z / hullSize.z;
-
-
-// Increase this number to give hull room around holds
-const hullPadding = 1.35;
-
-hull.scale.set(
-    scaleX * hullPadding,
-    scaleY * hullPadding,
-    scaleZ * hullPadding
-);
-
-hull.updateMatrixWorld(true);
-
-
-// Align after scaling
-const newHullBox = new THREE.Box3()
-    .setFromObject(hull);
-
-
-const hullCenter = newHullBox
-    .getCenter(new THREE.Vector3());
-
-const holdCenter = holdsBox
-    .getCenter(new THREE.Vector3());
-
-
-// Match position
-hull.position.x += holdCenter.x - hullCenter.x;
-hull.position.z += holdCenter.z - hullCenter.z;
-
-
-// Move hull down so holds are inside
-hull.position.y += 
-    (holdCenter.y - hullCenter.y) - 0.01;
-
-
-hull.updateMatrixWorld(true);
-hull.visible = false;   // hidden initially
-hullRef.current = hull;
-});
                     // Set final bounds
                     const finalBox = new THREE.Box3().setFromObject(shipGroup);
                     boundsRef.current.min.copy(finalBox.min);
